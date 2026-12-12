@@ -410,9 +410,20 @@ class Include(BaseInclude, SphinxDirective):
         if self.arguments[0].startswith('<') and self.arguments[0].endswith('>'):
             # docutils "standard" includes, do not do path processing
             return super().run()
-        _rel_filename, filename = self.env.relfn2path(self.arguments[0])
+        original_arg = self.arguments[0]
+        _rel_filename, filename = self.env.relfn2path(original_arg)
         self.arguments[0] = str(filename)
         self.env.note_included(filename)
+        # docutils records the resolved target as a dependency, so a
+        # retargeted symlink would go unnoticed; record the link as well.
+        link_path = Path(original_arg)
+        if link_path.parts[:1] in {('/',), ('\\',)}:
+            link_path = self.env.srcdir.joinpath(*link_path.parts[1:])
+        else:
+            doc_dir = self.env.doc2path(self.env.docname, base=False).parent
+            link_path = self.env.srcdir.joinpath(doc_dir, link_path)
+        if link_path.is_symlink():
+            self.env.note_dependency(link_path)
         return super().run()
 
 

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import shutil
+import sys
 from pathlib import Path
 from typing import TYPE_CHECKING
 
@@ -231,3 +232,37 @@ def test_differing_config_keys() -> None:
     old = Config({'project': 'old', 'release': 'release'})
     new = Config({'project': 'new', 'version': 'version'})
     assert diff(old, new) == frozenset({'project', 'release', 'version'})
+
+
+@pytest.mark.skipif(
+    sys.platform == 'win32', reason='symlinks require elevated privileges on Windows'
+)
+def test_incremental_build_after_retargeting_symlink_include(tmp_path: Path) -> None:
+    from sphinx.testing.util import SphinxTestApp
+
+    srcdir = tmp_path / 'src'
+    srcdir.mkdir()
+    extdir = tmp_path / 'ext'
+    extdir.mkdir()
+    (extdir / 'a.rst').write_text('TOKEN_SYM_A\n')
+    (extdir / 'b.rst').write_text('TOKEN_SYM_B_LONGER\n')
+    (srcdir / 'conf.py').write_text("project = 'Demo'\n")
+    (srcdir / 'index.rst').write_text('Title\n=====\n\n.. include:: link.rst\n')
+    link = srcdir / 'link.rst'
+    link.symlink_to(Path('..') / 'ext' / 'a.rst')
+    builddir = tmp_path / 'build'
+
+    def build() -> str:
+        app = SphinxTestApp('html', srcdir=srcdir, builddir=builddir)
+        try:
+            app.build()
+        finally:
+            app.cleanup()
+        return (builddir / 'html' / 'index.html').read_text()
+
+    assert 'TOKEN_SYM_A' in build()
+
+    # retarget the symlink to a file whose mtime predates the doctree
+    link.unlink()
+    link.symlink_to(Path('..') / 'ext' / 'b.rst')
+    assert 'TOKEN_SYM_B_LONGER' in build()

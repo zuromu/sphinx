@@ -896,6 +896,10 @@ def _has_doc_changed(
 
         try:
             dep_mtime = _last_modified_time(dep_path)
+            if dep_path.is_symlink():
+                # A retargeted symlink changes the link's own mtime while the
+                # new target may be older than the doctree, so check both.
+                dep_mtime = max(dep_mtime, -(dep_path.lstat().st_mtime_ns // -1_000))
         except OSError:
             return True  # give it another chance
         if dep_mtime > mtime:

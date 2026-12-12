@@ -31,6 +31,9 @@ Bugs fixed
 * #3705: LaTeX: Place figure reference anchors above images in
   topics and sidebars.
   Patch by akoroderdeniteenfeld-sudo
+* #14944: Re-read documents when a symlinked ``.. include::`` file is
+  retargeted.
+  Patch by zuromu
 
 Testing
 -------
